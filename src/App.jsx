@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Route, Routes, useLocation, Navigate } from 'react-router-dom'
 import { api, setCsrf } from './api.js'
 import { Msg, RANK } from './ui.jsx'
+import LoadingScreen from './LoadingScreen.jsx'
 import { Login, Setup, Password } from './pages/Auth.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Findings from './pages/Findings.jsx'
@@ -178,7 +179,7 @@ export default function App() {
   }, [refresh])
   const logout = async () => { try { const d = await api.post('/api/logout'); setCsrf(d.csrf) } catch { /* igual se recarga */ } refresh() }
 
-  if (boot.loading) return <p className="center mu">Cargando…</p>
+  if (boot.loading) return <LoadingScreen />
   if (boot.error) return <div className="center"><Msg kind="err">{boot.error}</Msg><button className="btn" onClick={refresh}>Reintentar</button></div>
   const ctx = { user: boot.user, meta: boot.meta, refresh, setCsrf }
   return (
