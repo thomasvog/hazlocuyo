@@ -2,28 +2,29 @@
   "id": "/",
   "name": "Inspecciones HAZLOC · Petrocuyo",
   "short_name": "HAZLOC",
-  "description": "Gestión de inspecciones y hallazgos HAZLOC de Petrocuyo.",
+  "description": "Inspecciones de seguridad en áreas clasificadas de Petrocuyo.",
   "lang": "es",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#0784c4",
+  "theme_color": "#075eaa",
   "icons": [
     {
-      "src": "/pwa-icon-192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-icon-512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-icon-512.png",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

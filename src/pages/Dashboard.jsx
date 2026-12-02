@@ -85,8 +85,8 @@ export default function Dashboard() {
               )}
               <div className="stats-grid">
                 <StatCard to="/hallazgos?status=pendiente" tone="orange" icon="pending" label="PENDIENTES" value={d.pending} detail="Requieren acción técnica" />
-                <StatCard to="/hallazgos?status=solucionado" tone="green" icon="solved" label="SOLUCIONADOS" value={d.solved} detail={d.resolutionRate == null ? 'Sin registros todavía' : null} percentage={d.resolutionRate} progress={progress} />
                 <StatCard to="/hallazgos?crit=alta&status=pendiente" tone="red" icon="high" label="RIESGO ALTO" value={high} detail="Pendientes de criticidad alta" />
+                <StatCard to="/hallazgos?status=solucionado" tone="green" icon="solved" label="SOLUCIONADOS" value={d.solved} detail={d.resolutionRate == null ? 'Sin registros todavía' : null} percentage={d.resolutionRate} progress={progress} />
                 <StatCard tone="blue" icon="total" label="TOTAL DE HALLAZGOS" value={d.pending + d.solved} detail="Pendientes y solucionados" />
               </div>
               <div className="dashboard-breakdown-grid">
@@ -115,7 +115,9 @@ export default function Dashboard() {
                 </section>
               </div>
               <div className="section-heading urgent-heading"><div><span className="section-kicker">PARA SEGUIR</span><h2>Pendientes más urgentes</h2></div><Link to="/hallazgos?status=pendiente">Abrir listado <span aria-hidden="true">→</span></Link></div>
-              {d.urgent.length ? d.urgent.map((u) => <FindingCard key={u.id} f={{ ...u, status: 'pendiente' }} />) : <p className="empty-state">No hay hallazgos pendientes.</p>}
+              {d.urgent.length
+                ? <div className="dashboard-urgent-list">{d.urgent.map((u) => <FindingCard key={u.id} f={{ ...u, status: 'pendiente' }} />)}</div>
+                : <p className="empty-state">No hay hallazgos pendientes.</p>}
             </>
           )
         }}

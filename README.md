@@ -18,8 +18,6 @@ El frontend y la API comparten el mismo dominio, así que no hay que configurar 
     requirements.txt        dependencias del backend (Flask, psycopg, Pillow, openpyxl)
     api/index.py            backend
     public/logo.png         logo de la barra superior
-    public/manifest.webmanifest  datos e iconos para instalar la app
-    public/service-worker.js     caché del shell de la aplicación para uso sin conexión
     src/                    pantallas y componentes de React
 
 ## Puesta en marcha (todo desde el navegador)
@@ -33,35 +31,36 @@ Conviene crear un repositorio y un proyecto de Vercel **nuevos**, y dejar el ant
 5. **Deploy:** presionar *Deploy*. Después de agregar o modificar variables en un proyecto ya desplegado, usar *Deployments* › menú ⋯ del último despliegue › *Redeploy*.
 6. Abrir la URL del proyecto e ingresar con los usuarios que ya existen.
 
-Si se usa una base de Neon **nueva y vacía**, `SETUP_KEY` debe estar definido. La primera vez, la aplicación pide ese código para crear el administrador.
-
 ## Instalar en celular o computadora
 
-La aplicación se puede instalar desde el navegador cuando está publicada en una dirección HTTPS (Vercel ya proporciona HTTPS):
+La app se puede instalar desde su URL de Vercel, siempre que se abra por HTTPS:
 
-- **Android o computadora:** abrir la aplicación en Chrome o Edge y elegir **Instalar aplicación** en el menú del navegador o en el icono de instalación de la barra de direcciones.
-- **iPhone o iPad:** abrirla en Safari, tocar **Compartir** y elegir **Agregar a pantalla de inicio**.
+- **Android:** abrir la app en Chrome y elegir *Instalar aplicación* o *Agregar a pantalla principal* en el menú.
+- **iPhone/iPad:** abrirla en Safari, tocar *Compartir* y elegir *Agregar a pantalla de inicio*.
+- **Computadora:** abrirla en Chrome o Edge y usar el botón de instalación de la barra de direcciones, o *Instalar esta aplicación* en el menú.
 
-La app instalada abre en una ventana propia. La pantalla de inicio y los archivos de la aplicación que ya se hayan cargado pueden abrirse sin conexión; las funciones que consultan o guardan datos requieren conexión con el servidor.
+La instalación crea un acceso directo que abre la app en una ventana propia. Se necesita conexión a internet para iniciar sesión y usar las funciones; no se guardan datos ni respuestas de la API para uso sin conexión. Tras publicar una nueva versión, cerrar y volver a abrir la app instalada para cargarla.
+
+Si se usa una base de Neon **nueva y vacía**, `SETUP_KEY` debe estar definido. La primera vez, la aplicación pide ese código para crear el administrador.
 
 ## Qué hace la API
 
 Todas las rutas empiezan con `/api/`. Las que modifican datos exigen el encabezado `X-CSRF-Token` (el frontend lo envía solo) y una sesión iniciada.
 
-- Sesión: `GET /me`, `POST /login`, `POST /logout`, `POST /setup`, `POST /password`.
+- Sesión: `GET /me`, `POST /login`, `POST /logout`, `POST /setup`, `POST /password`. Al iniciar sesión, la cookie persiste durante 15 minutos desde la última actividad, incluso si se cierra la app.
 - Resumen: `GET /dashboard`.
 - Hallazgos: `GET/POST /findings`, `GET/PUT /findings/<id>`, `DELETE /findings/<id>` (solo administrador), `POST /findings/<id>/close|repair|reopen|photos`, `DELETE /findings/<id>/photos/<foto>`, `GET /findings/export.xlsx`, `GET /photos/<foto>`.
 - Tags: `GET/POST /equipment`, `PUT/DELETE /equipment/<id>`, `POST /equipment/import`, `GET /equipment/template.xlsx`.
 - Desclasificaciones: `GET/POST /declass`, `GET /declass/<id>`, `POST /declass/<id>/photos`, `GET /dphotos/<foto>`.
 - Administración: `/areas`, `/types` (con `POST /types/<id>/move`), `/users`.
-- Informes (supervisor y administrador): `GET /reports/pending.pdf`, `GET /reports/solved.pdf`, `GET /reports/executive.pdf`; informe individual solucionado: `GET /reports/findings/<id>.pdf`.
+- Informes (supervisor y administrador): `GET /reports/pending.pdf`, `GET /reports/solved.pdf`, `GET /reports/executive.pdf`; admiten `period=month&year=2026&month=10` o `period=year&year=2026`. Pendientes y KPIs se filtran por fecha de detección; solucionados, por fecha de cierre. El administrador también puede descargar `GET /reports/ot.xlsx`, una columna con los números de OT de los hallazgos filtrados por fecha de inspección. Sin parámetros, se conserva el informe histórico completo. Informe individual solucionado: `GET /reports/findings/<id>.pdf`.
 
 ## Informes y situación de seguridad
 
 - Los informes se generan en el servidor con ReportLab y se entregan como `application/pdf`; los informes generales usan datos consultados en una transacción de solo lectura.
 - `vercel.json` incluye explícitamente `public/logo.png` en el paquete de la función Python para que el encabezado PDF conserve el logo al desplegar.
 - El informe individual de un hallazgo solucionado es A4 de una página. Incluye hasta cuatro miniaturas fotográficas; si hay más, el documento informa cuántas quedaron fuera para preservar la legibilidad.
-- El informe ejecutivo incorpora gráficos vectoriales. El esquema actual no registra inspecciones independientes, por lo que su total se muestra como **No registrado** en lugar de inferirse a partir de hallazgos.
+- El informe ejecutivo presenta cuatro indicadores destacados, una tabla de hallazgos por área y estado, y una síntesis dinámica de criticidad y antigüedad. Sus cifras se calculan desde los registros actuales; incluye una aclaración de que el resumen no acredita por sí solo inspecciones, pruebas funcionales ni conformidad normativa.
 - El dashboard inicia con la tarjeta institucional, presenta una alerta de pendientes de más de 30 días (o una confirmación discreta sin atrasos), cuatro indicadores y filtros por criticidad; todos los conteos de hallazgos provienen de consultas a Neon.
 - El esquema actual no registra inspecciones independientes, así que el total de inspecciones no puede inferirse con seguridad del total de hallazgos y se muestra como no disponible.
 - El listado de hallazgos recupera únicamente IDs de fotos; las miniaturas y la galería reutilizan `/api/photos/<id>`, que mantiene la autenticación existente.
@@ -69,6 +68,7 @@ Todas las rutas empiezan con `/api/`. Las que modifican datos exigen el encabeza
 ## Reglas importantes
 
 - **N° de OT:** es opcional al cargar o editar un hallazgo y **obligatorio para cerrarlo** (también al editar la reparación).
+- **Equipos genéricos:** los tags MAC BAGGING, MAC EXTRUS, MAC POLIMERO, MAC SERVICIO y MAC UNID 500 permiten indicar el tipo de elemento (Caja de derivación, Instrumento, Junction Box o Luminaria) y su ubicación aproximada en planta al cargar un hallazgo.
 - Roles: Técnico (carga, edita, cierra y reabre hallazgos; registra desclasificaciones), Supervisor (además administra tags) y Administrador (además usuarios, áreas, tipos de hallazgo, importación de tags y eliminación de hallazgos).
 - Fotos: el navegador las reduce y el servidor las comprime a 300 KB como máximo; cada envío admite hasta 4 MB (límite de Vercel).
 - Las áreas son fijas y están en la constante `AREAS` de `api/index.py`.
