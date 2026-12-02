@@ -201,6 +201,30 @@ class ReportEndpointTests(unittest.TestCase):
                     self.assertIsNone(values)
                     self.assertEqual(error, "Elegí cuándo se puede intervenir el hallazgo.")
 
+    def test_finding_creation_requires_a_valid_equipment_tag(self):
+        form = {
+            "location_id": "1", "zone": "1", "criticality": "media",
+            "finding_type": "Deterioro", "intervention_timing": "operacion",
+        }
+        with patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
+            values, error = backend.read_finding(form)
+        self.assertIsNone(values)
+        self.assertEqual(error, "Elegí un TAG de equipo de la lista.")
+
+    def test_legacy_finding_can_be_edited_without_equipment_tag(self):
+        form = {
+            "location_id": "1", "zone": "1", "criticality": "media",
+            "finding_type": "Deterioro", "intervention_timing": "operacion",
+        }
+        legacy_finding = {
+            "tag": "", "equipment_id": None, "protection": None,
+            "finding_type": "Deterioro", "intervention_timing": None,
+        }
+        with patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
+            values, error = backend.read_finding(form, legacy_finding)
+        self.assertIsNone(error)
+        self.assertIsNone(values["eqid"])
+
     def test_legacy_finding_can_remain_without_intervention_timing(self):
         form = {
             "location_id": "1", "zone": "1", "criticality": "media",

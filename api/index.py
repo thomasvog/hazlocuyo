@@ -759,6 +759,8 @@ def read_finding(f, fd=None):
     if intervention_timing not in INTERVENTION_TIMINGS:
         if not (fd and not intervention_timing and fd.get("intervention_timing") is None):
             return None, "Elegí cuándo se puede intervenir el hallazgo."
+    if not fd and not eq:
+        return None, "Elegí un TAG de equipo de la lista."
     if not (loc.isdigit() and zone in ZONES and f.get("criticality") in CRIT and desc and (ft == OTHER or ft in names or ft == extra)):
         return None, "Completá área, zona, criticidad y qué se encontró."
     return dict(loc=int(loc), tag=tag, eqid=eqid, zone=zone, prot=prot, crit=f["criticality"], desc=desc, ft=ft,

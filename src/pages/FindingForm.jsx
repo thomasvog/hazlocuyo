@@ -54,7 +54,7 @@ function Form({ equipment, finding }) {
   const filteredEquipment = equipment.filter((e) => e.tag.toLowerCase().includes(tagQuery.trim().toLowerCase()))
   const legacyTagMatches = finding && !finding.equipmentId && finding.tag?.toLowerCase() === tagQuery.trim().toLowerCase()
   const tagOptions = [
-    ...(!tagQuery.trim() ? [{ key: '', label: '— Sin tag —', value: '' }] : []),
+    ...(edit && !tagQuery.trim() ? [{ key: '', label: '— Sin tag —', value: '' }] : []),
     ...(edit && finding.tag && !finding.equipmentId && finding.tag.toLowerCase().includes(tagQuery.trim().toLowerCase())
       ? [{ key: 'keep', label: `${finding.tag} (tag anterior)`, value: 'keep' }]
       : []),
@@ -95,8 +95,12 @@ function Form({ equipment, finding }) {
   const extra = t && !meta.types.includes(t) && t !== meta.other ? [t] : []
   const submit = async (e) => {
     e.preventDefault(); setErr('')
+    if (!edit && !selectedEquipment) {
+      setErr('Elegí un TAG de equipo de la lista.')
+      return
+    }
     if (tagNeedsSelection) {
-      setErr('Elegí un TAG de la lista o dejá el campo vacío.')
+      setErr('Elegí un TAG de equipo de la lista.')
       return
     }
     setBusy(true)
@@ -117,11 +121,13 @@ function Form({ equipment, finding }) {
       <h1>{edit ? 'Editar hallazgo' : 'Nuevo hallazgo'}</h1>
       <form className="card" onSubmit={submit}>
         <Msg kind="err">{err}</Msg>
-        <label className="f" htmlFor={equipmentListId}>Tag / equipo</label>
+        <label className="f" htmlFor={equipmentListId}>Tag / equipo{!edit ? ' (obligatorio)' : ''}</label>
         <div className="tag-picker">
           <input
             id={equipmentListId}
             role="combobox"
+            aria-required={!edit}
+            aria-describedby="equipment-tag-help"
             aria-autocomplete="list"
             aria-expanded={tagListOpen}
             aria-controls={tagListId}
@@ -136,7 +142,7 @@ function Form({ equipment, finding }) {
             }}
             onKeyDown={onTagKeyDown}
             onBlur={() => setTagListOpen(false)}
-            placeholder="Escribí para filtrar o elegí un TAG"
+            placeholder="Escribí para filtrar y seleccioná un TAG"
             autoComplete="off"
           />
           {tagListOpen && (
@@ -169,9 +175,9 @@ function Form({ equipment, finding }) {
             </Field>
           </>
         )}
-        {tagNeedsSelection && <p className="mu" role="status">Elegí un TAG de la lista o dejá el campo vacío.</p>}
-        <p className="mu" style={{ margin: '.2rem 0 0' }}>
-          Al elegir un tag se completan el área y la zona, si el tag las tiene. {user.role !== 'tecnico' ? <Link to="/tags">Administrar tags</Link> : 'Si falta un tag, pedile a un supervisor que lo cargue.'}
+        {tagNeedsSelection && <p className="mu" role="status">Seleccioná un TAG existente de la lista.</p>}
+        <p className="mu" id="equipment-tag-help" style={{ margin: '.2rem 0 0' }}>
+          Al crear un hallazgo es obligatorio seleccionar un TAG de esta lista. Al elegirlo se completan el área y la zona, si el tag las tiene. {user.role !== 'tecnico' ? <Link to="/tags">Administrar tags</Link> : 'Si falta un tag, pedile a un supervisor que lo cargue.'}
         </p>
         <div className="grid">
           <div><Field label="Área"><Select required value={f.loc} onChange={set('loc')} placeholder="Elegir…" options={meta.areas.map((a) => ({ value: a.id, label: a.name }))} /></Field></div>
