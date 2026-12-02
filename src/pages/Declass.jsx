@@ -116,13 +116,33 @@ function AddDeclassPhotos({ id, kind, onDone }) {
 
 export function DeclassDetail() {
   const { id } = useParams()
+  const { user } = useApp()
+  const nav = useNavigate()
+  const [err, setErr] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const s = useAsync(() => api.get(`/api/declass/${id}`), [id])
+  const remove = async () => {
+    const zoneWarning = s.data.setSafe
+      ? 'Se restaurarán las zonas previas de los tags afectados.'
+      : 'Las zonas actuales de los tags no se modificarán.'
+    if (!window.confirm(`¿Eliminar esta desclasificación y sus fotos? ${zoneWarning} Esta acción no se puede deshacer.`)) return
+    setErr('')
+    setDeleting(true)
+    try {
+      await api.del(`/api/declass/${id}`)
+      nav('/desclasificaciones')
+    } catch (x) {
+      setErr(x.message)
+      setDeleting(false)
+    }
+  }
   return (
     <Async s={s}>
       {(d) => (
         <>
           <p><Link to="/desclasificaciones">‹ Volver al listado</Link></p>
           <h1>Desclasificación · {d.area}</h1>
+          <Msg kind="err">{err}</Msg>
           <div className="card"><dl><dt>Fecha</dt><dd>{fmtDate(d.date)}</dd><dt>Responsable</dt><dd>{d.responsible}</dd><dt>Zona de los tags</dt><dd>{d.setSafe ? 'Se cambió a Segura' : 'No se modificó'}</dd></dl></div>
           <div className="two">
             <div className="card"><h2>Motivo</h2><p style={{ whiteSpace: 'pre-wrap' }}>{d.reason}</p></div>
@@ -137,6 +157,7 @@ export function DeclassDetail() {
               <div className="card" key={k}><h2>{title}</h2><Gallery ids={d.photos[k]} base="/api/dphotos" /><AddDeclassPhotos id={d.id} kind={k} onDone={s.reload} /></div>
             ))}
           </div>
+          {user.role === 'admin' && <div className="finding-delete-action"><button type="button" className="btn d" disabled={deleting} onClick={remove}>{deleting ? 'Eliminando…' : 'Eliminar desclasificación'}</button></div>}
         </>
       )}
     </Async>

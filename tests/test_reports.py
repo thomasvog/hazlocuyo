@@ -48,6 +48,31 @@ class FindingDeletionDatabase:
         raise AssertionError("Consulta inesperada al eliminar un hallazgo")
 
 
+class DeclassDeletionDatabase:
+    def __init__(self, set_safe=True, deleted_id=17):
+        self.set_safe = set_safe
+        self.deleted_id = deleted_id
+        self.statements = []
+
+    def transaction(self):
+        return nullcontext()
+
+    def execute(self, statement, params=()):
+        self.statements.append((statement, params))
+        if statement == "SELECT set_safe FROM declassifications WHERE id=%s FOR UPDATE":
+            return CursorResult({"set_safe": self.set_safe} if self.deleted_id else None)
+        if statement == (
+            "UPDATE equipment e SET zone=t.prev_zone FROM declass_tags t "
+            "WHERE t.declass_id=%s AND t.equipment_id=e.id AND t.prev_zone IS NOT NULL"
+        ):
+            return CursorResult(None)
+        if statement == "DELETE FROM declassifications WHERE id=%s RETURNING id":
+            return CursorResult({"id": self.deleted_id} if self.deleted_id else None)
+        if "SELECT role, active, name FROM users WHERE id=%s" in statement:
+            return CursorResult({"role": backend.session.get("role"), "active": True, "name": "Usuario de prueba"})
+        raise AssertionError("Consulta inesperada al eliminar una desclasificación")
+
+
 def finding(status="solucionado", finding_id=41):
     today = date.today()
     return {
@@ -126,6 +151,35 @@ class ReportEndpointTests(unittest.TestCase):
                     [entry for entry in db.statements if "DELETE FROM findings" in entry[0]],
                     [("DELETE FROM findings WHERE id=%s RETURNING id", (41,))],
                 )
+
+    def test_deleting_declassification_requires_admin_role(self):
+        for role, expected_status in ((None, 401), ("tecnico", 403), ("supervisor", 403)):
+            with self.subTest(role=role):
+                db = DeclassDeletionDatabase()
+                with patch.object(backend, "db", return_value=db):
+                    response = self.client_for(role).delete(
+                        "/api/declass/17", headers={"X-CSRF-Token": "csrf-de-prueba"}
+                    )
+                self.assertEqual(response.status_code, expected_status)
+                self.assertFalse(any("DELETE FROM declassifications" in sql for sql, _ in db.statements))
+
+    def test_admin_deletes_declassification_and_restores_zones_when_set_safe(self):
+        for set_safe, deleted_id, expected_status in ((True, 17, 200), (False, 17, 200), (True, None, 404)):
+            with self.subTest(set_safe=set_safe, deleted_id=deleted_id):
+                db = DeclassDeletionDatabase(set_safe=set_safe, deleted_id=deleted_id)
+                with patch.object(backend, "db", return_value=db):
+                    response = self.client_for("admin").delete(
+                        "/api/declass/17", headers={"X-CSRF-Token": "csrf-de-prueba"}
+                    )
+                self.assertEqual(response.status_code, expected_status)
+                restore = (
+                    "UPDATE equipment e SET zone=t.prev_zone FROM declass_tags t "
+                    "WHERE t.declass_id=%s AND t.equipment_id=e.id AND t.prev_zone IS NOT NULL",
+                    (17,),
+                )
+                self.assertEqual(restore in db.statements, set_safe and deleted_id is not None)
+                if deleted_id is not None:
+                    self.assertIn(("DELETE FROM declassifications WHERE id=%s RETURNING id", (17,)), db.statements)
 
     def test_finding_creation_rejects_non_numeric_ot(self):
         with patch.object(backend, "types_list", return_value=[]):

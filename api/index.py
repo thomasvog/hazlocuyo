@@ -1842,6 +1842,20 @@ def declass_get(did):
                    tags=[{"tag": t["tag"], "prevZone": t["prev_zone"]} for t in rows("SELECT * FROM declass_tags WHERE declass_id=%s ORDER BY tag", did)])
 
 
+@app.delete("/api/declass/<int:did>")
+@need("admin")
+def declass_delete(did):
+    with db().transaction():
+        declass = one("SELECT set_safe FROM declassifications WHERE id=%s FOR UPDATE", did)
+        if declass["set_safe"]:
+            run("UPDATE equipment e SET zone=t.prev_zone FROM declass_tags t "
+                "WHERE t.declass_id=%s AND t.equipment_id=e.id AND t.prev_zone IS NOT NULL", did)
+        deleted = run("DELETE FROM declassifications WHERE id=%s RETURNING id", did).fetchone()
+        if not deleted:
+            abort(404)
+    return jsonify(ok=True)
+
+
 @app.post("/api/declass/<int:did>/photos")
 @need()
 def declass_photos_add(did):
