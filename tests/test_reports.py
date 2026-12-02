@@ -81,6 +81,7 @@ def finding(status="solucionado", finding_id=41):
         "status": status,
         "criticality": "alta",
         "finding_type": "Deterioro",
+        "intervention_timing": "paro",
         "equipment_type": None,
         "equipment_location": None,
         "zone": "21",
@@ -187,6 +188,30 @@ class ReportEndpointTests(unittest.TestCase):
         self.assertIsNone(values)
         self.assertEqual(error, "El N° de OT solo puede contener números.")
 
+    def test_finding_creation_requires_valid_intervention_timing(self):
+        form = {
+            "location_id": "1", "zone": "1", "criticality": "media",
+            "finding_type": "Deterioro", "intervention_timing": "desconocido",
+        }
+        with patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
+            for value in ("", "desconocido"):
+                with self.subTest(value=value):
+                    form["intervention_timing"] = value
+                    values, error = backend.read_finding(form)
+                    self.assertIsNone(values)
+                    self.assertEqual(error, "Elegí cuándo se puede intervenir el hallazgo.")
+
+    def test_legacy_finding_can_remain_without_intervention_timing(self):
+        form = {
+            "location_id": "1", "zone": "1", "criticality": "media",
+            "finding_type": "Deterioro", "intervention_timing": "",
+        }
+        legacy_finding = {"finding_type": "Deterioro", "intervention_timing": None}
+        with patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
+            values, error = backend.read_finding(form, legacy_finding)
+        self.assertIsNone(error)
+        self.assertIsNone(values["intervention_timing"])
+
     def test_generic_equipment_finding_accepts_element_and_plant_location(self):
         equipment = {
             "id": 9, "tag": "MAC BAGGING", "protection": None,
@@ -199,12 +224,14 @@ class ReportEndpointTests(unittest.TestCase):
             "equipment_id": "9", "location_id": "1", "zone": "1", "criticality": "media",
             "finding_type": "Deterioro", "inspected_at": date.today().isoformat(),
             "equipment_type": "Caja de derivación", "equipment_location": "Nave 2, columna B-4",
+            "intervention_timing": "operacion",
         }
         with patch.object(backend, "db", return_value=db), patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
             values, error = backend.read_finding(form)
         self.assertIsNone(error)
         self.assertEqual(values["equipment_type"], "Caja de derivación")
         self.assertEqual(values["equipment_location"], "Nave 2, columna B-4")
+        self.assertEqual(values["intervention_timing"], "operacion")
 
     def test_generic_equipment_finding_rejects_unknown_element_type(self):
         equipment = {
@@ -218,6 +245,7 @@ class ReportEndpointTests(unittest.TestCase):
             "equipment_id": "9", "location_id": "1", "zone": "1", "criticality": "media",
             "finding_type": "Deterioro", "inspected_at": date.today().isoformat(),
             "equipment_type": "Otro elemento",
+            "intervention_timing": "operacion",
         }
         with patch.object(backend, "db", return_value=db), patch.object(backend, "types_list", return_value=[{"name": "Deterioro"}]):
             values, error = backend.read_finding(form)
@@ -308,6 +336,24 @@ class ReportEndpointTests(unittest.TestCase):
                     self.assertIn("hallazgo-41-solucionado.pdf", response.headers["Content-Disposition"])
                     self.assertEqual(response.headers["Cache-Control"], "private, no-store")
                     self.assertEqual(len(re.findall(rb"/Type\s*/Page\b", response.data)), 1)
+
+    def test_individual_pdf_includes_intervention_timing(self):
+        story = []
+        make_pdf = backend.make_finding_report_pdf
+
+        def capture_story(title, subtitle, content, generated):
+            story.append(self.report_story_text(content))
+            return make_pdf(title, subtitle, content, generated)
+
+        with patch.object(backend, "db", return_value=ReadOnlyDatabase()), \
+             patch.object(backend, "one", side_effect=self.fake_one), \
+             patch.object(backend, "rows", side_effect=self.fake_rows), \
+             patch.object(backend, "make_finding_report_pdf", side_effect=capture_story):
+            response = self.client_for("tecnico").get("/api/reports/findings/41.pdf")
+        self.assertEqual(response.status_code, 200)
+        text = " ".join(story)
+        self.assertIn("Intervención", text)
+        self.assertIn("Debe esperarse a un paro de planta", text)
 
     def test_long_individual_pdf_stays_on_one_a4_page(self):
         record = finding("solucionado")
@@ -640,7 +686,7 @@ class ReportEndpointTests(unittest.TestCase):
         record = {
             "id": 41, "tag": "HAZ-041", "equipment_id": None, "location_id": 1, "zone": "1",
             "protection": None, "criticality": "media", "status": "pendiente", "finding_type": "Deterioro",
-            "equipment_type": "Instrumento", "equipment_location": "Nave 2",
+            "equipment_type": "Instrumento", "equipment_location": "Nave 2", "intervention_timing": "operacion",
             "description": "Descripción", "ot": None, "inspected_at": date.today(),
             "inspector": "Inspector", "closer": None, "closed_at": None, "resolution": None,
         }
@@ -664,6 +710,7 @@ class ReportEndpointTests(unittest.TestCase):
         self.assertEqual(item["photoIds"], [7, 8, 9])
         self.assertEqual(item["equipmentType"], "Instrumento")
         self.assertEqual(item["equipmentLocation"], "Nave 2")
+        self.assertEqual(item["interventionTiming"], "operacion")
         self.assertNotIn("data", item)
 
         photo_rows.clear()

@@ -7,6 +7,11 @@ export const RANK = { tecnico: 1, supervisor: 2, admin: 3 }
 export const fmtDate = (s) => (s ? s.split('-').reverse().join('/') : '')
 export const today = () => new Date().toISOString().slice(0, 10)
 export const digitsOnly = (value) => value.replace(/\D/g, '')
+export const INTERVENTION_TIMINGS = [
+  { value: 'operacion', label: 'Puede intervenirse durante la operación de la planta' },
+  { value: 'paro', label: 'Debe esperarse a un paro de planta' },
+]
+export const interventionTimingLabel = (value) => INTERVENTION_TIMINGS.find((timing) => timing.value === value)?.label || 'No definido'
 
 // Carga datos de la API y permite recargarlos.
 export function useAsync(fn, deps) {
@@ -193,6 +198,7 @@ function FindingPreview({ finding, onClose }) {
                 <dt>Zona</dt><dd>{finding.zone || '—'}{finding.protection ? ` · ${finding.protection}` : ''}</dd>
                 {finding.equipmentType && <><dt>Tipo de elemento</dt><dd>{finding.equipmentType}</dd></>}
                 {finding.equipmentLocation && <><dt>Ubicación aproximada</dt><dd>{finding.equipmentLocation}</dd></>}
+                <dt>Intervención</dt><dd>{interventionTimingLabel(finding.interventionTiming)}</dd>
                 <dt>Fecha de inspección</dt><dd>{fmtDate(finding.date) || '—'}</dd>
                 <dt>Ejecutor</dt><dd>{finding.inspector || '—'}</dd>
               </dl>

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, formData } from '../api.js'
-import { Async, digitsOnly, Field, Gallery, Msg, PhotoPicker, Select, today, useAsync } from '../ui.jsx'
+import { Async, digitsOnly, Field, Gallery, INTERVENTION_TIMINGS, Msg, PhotoPicker, Select, today, useAsync } from '../ui.jsx'
 import { useApp } from '../App.jsx'
 
 const GENERIC_EQUIPMENT_TAGS = ['MAC BAGGING', 'MAC EXTRUS', 'MAC POLIMERO', 'MAC SERVICIO', 'MAC UNID 500']
@@ -23,6 +23,7 @@ function Form({ equipment, finding }) {
     other: finding && (!t || t === meta.other) ? finding.description : '',
     equipmentType: finding ? finding.equipmentType || '' : '',
     equipmentLocation: finding ? finding.equipmentLocation || '' : '',
+    interventionTiming: finding ? finding.interventionTiming || '' : '',
     ot: finding ? digitsOnly(finding.ot || '') : '',
   })
   const [files, setFiles] = useState([])
@@ -99,7 +100,7 @@ function Form({ equipment, finding }) {
       return
     }
     setBusy(true)
-    const fields = { equipment_id: f.eq, location_id: f.loc, zone: f.zone, criticality: f.crit, inspected_at: f.date, finding_type: f.ftype, other_text: f.other, equipment_type: f.equipmentType, equipment_location: f.equipmentLocation, ot: f.ot }
+    const fields = { equipment_id: f.eq, location_id: f.loc, zone: f.zone, criticality: f.crit, inspected_at: f.date, finding_type: f.ftype, other_text: f.other, equipment_type: f.equipmentType, equipment_location: f.equipmentLocation, intervention_timing: f.interventionTiming, ot: f.ot }
     try {
       const body = formData(fields, { photos: files })
       const r = edit ? await api.put(`/api/findings/${finding.id}`, body) : await api.post('/api/findings', body)
@@ -181,6 +182,9 @@ function Form({ equipment, finding }) {
         </div>
         <Field label="Qué se encontró"><Select required value={f.ftype} onChange={set('ftype')} placeholder="Elegir…" options={[...meta.types, ...extra, meta.other]} /></Field>
         {isOther && <Field label="Describí el problema encontrado"><textarea required autoFocus value={f.other} onChange={(e) => set('other')(e.target.value)} /></Field>}
+        <Field label="Cuándo se puede intervenir">
+          <Select required={!edit || !!f.interventionTiming} value={f.interventionTiming} onChange={set('interventionTiming')} placeholder="Elegir…" options={INTERVENTION_TIMINGS} />
+        </Field>
         <Field label={edit ? 'Agregar fotos del estado encontrado' : 'Fotos del estado encontrado'}><PhotoPicker files={files} onChange={setFiles} /></Field>
         <div className="btns">
           <button className="btn y" disabled={busy}>{edit ? 'Guardar cambios' : 'Guardar hallazgo'}</button>

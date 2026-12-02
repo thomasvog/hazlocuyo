@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, formData } from '../api.js'
 import { useApp } from '../App.jsx'
-import { Async, digitsOnly, Field, Gallery, Msg, PhotoPicker, Pill, fmtDate, today, useAsync } from '../ui.jsx'
+import { Async, digitsOnly, Field, Gallery, interventionTimingLabel, Msg, PhotoPicker, Pill, fmtDate, today, useAsync } from '../ui.jsx'
 import PdfPreview from '../PdfPreview.jsx'
 
 function FindingReportPreview({ report, onClose }) {
@@ -151,6 +151,7 @@ export function FindingDetail() {
                 {f.type && <><dt>Tipo</dt><dd>{f.type}</dd></>}
                 {f.equipmentType && <><dt>Tipo de elemento</dt><dd>{f.equipmentType}</dd></>}
                 {f.equipmentLocation && <><dt>Ubicación aproximada en planta</dt><dd>{f.equipmentLocation}</dd></>}
+                <dt>Intervención</dt><dd>{interventionTimingLabel(f.interventionTiming)}</dd>
                 <dt>N° de OT</dt><dd>{f.ot || <span className="mu">sin cargar</span>}</dd>
                 <dt>Inspección</dt><dd>{fmtDate(f.date)} · {f.inspector}</dd>
                 {solved && <><dt>Cierre</dt><dd>{fmtDate(f.closedAt)} · {f.closer}</dd></>}
